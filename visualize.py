@@ -3,8 +3,18 @@ from __future__ import print_function
 import copy
 import warnings
 
-import graphviz
-import matplotlib.pyplot as plt
+# Optional imports: graphviz and matplotlib are only needed for visualization.
+# If they are not installed, set them to None so the rest of the code can still run.
+try:
+    import graphviz
+except Exception:
+    graphviz = None
+
+try:
+    import matplotlib.pyplot as plt
+except Exception:
+    plt = None
+
 import numpy as np
 
 
