@@ -26,9 +26,61 @@ def load_nets():
 
 
 def run_episode(nets, max_steps=10000):
-    # Recreate the real game objects but avoid creating a display
-    # We'll reuse simplified versions of Bird, Pipe, Base from flappy_bird
-    from flappy_bird import Bird, Pipe, Base
+    # Local lightweight implementations to avoid importing flappy_bird (which
+    # initializes a pygame display) and to avoid mask-based collisions.
+    class Bird:
+        def __init__(self, x, y):
+            self.x = x
+            self.y = y
+            self.vel = 0
+            self.tick_count = 0
+            self.height = y
+            self.img_h = 24
+
+        def jump(self):
+            self.vel = -10.5
+            self.tick_count = 0
+            self.height = self.y
+
+        def move(self):
+            self.tick_count += 1
+            displacement = self.vel * (self.tick_count) + 0.5 * (3) * (self.tick_count) ** 2
+            if displacement >= 16:
+                displacement = (displacement / abs(displacement)) * 16
+            if displacement < 0:
+                displacement -= 2
+            self.y = self.y + displacement
+
+    class Pipe:
+        def __init__(self, x):
+            self.x = x
+            self.GAP = 200
+            self.VEL = 5
+            self.set_height()
+
+        def set_height(self):
+            self.height = random.randrange(50, 450)
+            self.top = self.height
+            self.bottom = self.height + self.GAP
+
+        def move(self):
+            self.x -= self.VEL
+
+        def collide_simple(self, bird):
+            # Simple rectangular collision: assume pipe width 52, bird width 34
+            pipe_w = 52
+            bird_w = 34
+            if bird.x + bird_w > self.x and bird.x < self.x + pipe_w:
+                # bird inside pipe x-range -> check vertical gap
+                if bird.y < self.top or bird.y + bird.img_h > self.bottom:
+                    return True
+            return False
+
+    class Base:
+        def __init__(self, y):
+            self.y = y
+        def move(self):
+            pass
 
     birds = [Bird(230, 350)]
     base = Base(730)
@@ -38,7 +90,9 @@ def run_episode(nets, max_steps=10000):
     while steps < max_steps and len(birds) > 0:
         steps += 1
         pipe_ind = 0
-        if len(birds) > 0 and len(pipes) > 1 and birds[0].x > pipes[0].x + pipes[0].PIPE_TOP.get_width():
+        # use estimated pipe width for indexing
+        pipe_w = 52
+        if len(birds) > 0 and len(pipes) > 1 and birds[0].x > pipes[0].x + pipe_w:
             pipe_ind = 1
 
         for i, bird in enumerate(list(birds)):
@@ -58,13 +112,13 @@ def run_episode(nets, max_steps=10000):
         for pipe in list(pipes):
             pipe.move()
             for bird in list(birds):
-                if pipe.collide(bird, None):
+                if pipe.collide_simple(bird):
                     try:
                         idx = birds.index(bird)
                     except ValueError:
                         continue
                     birds.pop(idx)
-            if pipe.x + pipe.PIPE_TOP.get_width() < 0:
+            if pipe.x + pipe_w < 0:
                 rem.append(pipe)
             for b in birds:
                 if not getattr(pipe, 'passed', False) and pipe.x < b.x:
@@ -82,7 +136,7 @@ def run_episode(nets, max_steps=10000):
                 pass
 
         for bird in list(birds):
-            if bird.y + bird.img.get_height() - 10 >= 730 or bird.y < -50:
+            if bird.y + bird.img_h - 10 >= 730 or bird.y < -50:
                 try:
                     idx = birds.index(bird)
                 except ValueError:
